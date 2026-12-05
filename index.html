@@ -66,9 +66,10 @@
     <div class="sep"></div>
     <div id="pfGuest">
       <div id="pfAcctTitle" class="t2">SAVE MY PROGRESS</div>
-      <div id="pfAcctSub" class="sub">Link an account so your scores, unlocks and streaks follow you to any device.</div>
-      <button id="pfGoogle" class="b wide g">Continue with Google</button>
-      <div class="row" style="margin-top:10px"><input id="pfEmail" type="email" placeholder="you@email.com" autocomplete="email"><button id="pfEmailGo" class="b">SEND LINK</button></div>
+      <div id="pfAcctSub" class="sub">Add your email so your scores, unlocks and streaks follow you to any device.</div>
+      <!-- Google sign-in hidden for now: remove class "hidden" to bring it back -->
+      <button id="pfGoogle" class="b wide g hidden">Continue with Google</button>
+      <div class="row" style="margin-top:12px"><input id="pfEmail" type="email" placeholder="you@email.com" autocomplete="email"><button id="pfEmailGo" class="b">SEND LINK</button></div>
       <div id="pfAcctMsg" class="msg"></div>
       <button id="pfSwitch" class="link">Already have an account? Sign in instead</button>
     </div>
@@ -1874,7 +1875,7 @@ function pfRefresh() {
   $('pfAcctTitle').textContent = pfSignInMode ? 'SIGN IN' : 'SAVE MY PROGRESS';
   $('pfAcctSub').textContent = pfSignInMode
     ? 'Sign in to an account you already made. This device’s unlocks and best scores are added to it.'
-    : 'Link an account so your scores, unlocks and streaks follow you to any device.';
+    : 'Add your email so your scores, unlocks and streaks follow you to any device.';
   $('pfEmailGo').textContent = pfSignInMode ? 'SIGN IN' : 'SEND LINK';
   $('pfSwitch').textContent = pfSignInMode ? 'New here? Save this guest progress instead' : 'Already have an account? Sign in instead';
 }
