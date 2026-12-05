@@ -29,5 +29,12 @@ The key in `index.html` is Supabase's **publishable** key, which is meant to be 
 
 - **Avatar:** the profile shows the player's initial until avatars are designed.
 - **Seasonal packs:** "coming soon" card in the Locker.
-- **Blocked words:** the `blocked_words` table is empty; add words in the Supabase table editor.
+
 - **Vibration:** not added yet.
+
+## Nickname filter
+
+Nicknames are checked against the `blocked_words` table (English + Turkish), filled from
+[List of Dirty, Naughty, Obscene and Otherwise Bad Words](https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words)
+by LDNOOBW, used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Words can be added or removed
+in the Supabase table editor at any time.
