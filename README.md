@@ -27,7 +27,6 @@ The key in `index.html` is Supabase's **publishable** key, which is meant to be 
 
 ## Placeholders
 
-- **Avatar:** the profile shows the player's initial until avatars are designed.
 - **Seasonal packs:** "coming soon" card in the Locker.
 
 - **Vibration:** not added yet.

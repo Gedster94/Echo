@@ -43,6 +43,14 @@
   .pf .msg.err{color:#ff9a9a}.pf .msg.ok{color:#9be8b0}
   .pf .note{font-size:12.5px;color:rgba(255,214,110,.75);margin-top:12px}
   .pf .sep{height:1px;background:rgba(255,255,255,.1);margin:18px 0 14px}
+  .pf .avc{width:56px;height:56px;flex:none}
+  .pf .avgrid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+  .pf .avgrid button{background:rgba(255,255,255,.03);border:1.5px solid rgba(255,255,255,.1);border-radius:14px;padding:3px;cursor:pointer;aspect-ratio:1;min-width:0}
+  .pf .avgrid button.sel{border-color:rgba(160,225,255,.95);box-shadow:0 0 14px rgba(120,210,255,.35)}
+  .pf .avgrid canvas{width:100%;height:100%;display:block}
+  .pf .colors{display:flex;gap:9px;margin-top:12px;flex-wrap:wrap}
+  .pf .colors button{width:32px;height:32px;border-radius:50%;border:2.5px solid transparent;cursor:pointer;padding:0;box-shadow:0 0 10px rgba(0,0,0,.4) inset}
+  .pf .colors button.sel{border-color:#fff;box-shadow:0 0 12px rgba(255,255,255,.45)}
   .pf .legal{margin-top:16px;text-align:center;font-size:12.5px;color:rgba(255,255,255,.45)}
   .pf .legal a{color:rgba(160,225,255,.75)}
 </style>
@@ -52,7 +60,7 @@
 <div id="pf" class="pf hidden" role="dialog" aria-modal="true" aria-labelledby="pfTitle">
   <div class="card">
     <div class="head">
-      <div id="pfAvatar" class="av" aria-hidden="true">?</div>
+      <canvas id="pfAvatar" class="avc" width="112" height="112" aria-hidden="true"></canvas>
       <div><div id="pfTitle" class="t">PROFILE</div><div id="pfStatus" class="sub">Connecting…</div></div>
       <button id="pfClose" class="x" aria-label="Close">×</button>
     </div>
@@ -62,7 +70,10 @@
     <label for="pfCountry">Country <span class="opt">(optional, shown on the leaderboard)</span></label>
     <select id="pfCountry"></select>
     <div id="pfCountryMsg" class="msg"></div>
-    <div class="note">Avatar: coming soon</div>
+    <label>Avatar</label>
+    <div id="pfAvGrid" class="avgrid" role="radiogroup" aria-label="Avatar"></div>
+    <div id="pfColors" class="colors" role="radiogroup" aria-label="Avatar colour"></div>
+    <div id="pfAvMsg" class="msg"></div>
     <div class="sep"></div>
     <div id="pfGuest">
       <div id="pfAcctTitle" class="t2">SAVE MY PROGRESS</div>
@@ -277,6 +288,70 @@ function drawBall(skin, h, isPlayer, x, y, sizeR, seed) {
     circle(dx, dy, 3.2 * f); ctx.fill();
   }
 }
+// avatars: drawn on any 2D context, centred at x,y with radius r, colour hue h
+function drawAvatarOn(c, id, x, y, r, h, glow) {
+  const col = `hsl(${h},100%,74%)`;
+  c.save();
+  c.translate(x, y);
+  const g = c.createRadialGradient(0, -r * 0.25, r * 0.1, 0, 0, r);
+  g.addColorStop(0, `hsl(${h},55%,22%)`); g.addColorStop(1, `hsl(${h},60%,9%)`);
+  c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, 6.2832); c.fill();
+  c.lineWidth = Math.max(1, r * 0.08); c.strokeStyle = `hsla(${h},100%,70%,0.85)`; c.stroke();
+  if (glow) { c.shadowColor = `hsla(${h},100%,65%,0.9)`; c.shadowBlur = r * 0.6; }
+  c.strokeStyle = col; c.fillStyle = col; c.lineWidth = Math.max(1.2, r * 0.1); c.lineCap = 'round'; c.lineJoin = 'round';
+  const s = r * 0.52;
+  c.beginPath();
+  switch (id) {
+    case 'ring': c.arc(0, 0, s * 0.82, 0, 6.2832); c.stroke(); break;
+    case 'diamond': c.moveTo(0, -s); c.lineTo(s * 0.72, 0); c.lineTo(0, s); c.lineTo(-s * 0.72, 0); c.closePath(); c.fill(); break;
+    case 'star':
+      for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? s * 0.42 : s; c.lineTo(Math.cos(a) * q, Math.sin(a) * q); }
+      c.closePath(); c.fill(); break;
+    case 'wave':
+      for (let i = 0; i <= 24; i++) { const t = i / 24; c.lineTo(-s + 2 * s * t, Math.sin(t * Math.PI * 2) * s * 0.45); }
+      c.stroke(); break;
+    case 'triangle': c.moveTo(0, -s * 0.9); c.lineTo(s * 0.88, s * 0.62); c.lineTo(-s * 0.88, s * 0.62); c.closePath(); c.stroke(); break;
+    case 'eye':
+      c.moveTo(-s, 0); c.quadraticCurveTo(0, -s * 0.9, s, 0); c.quadraticCurveTo(0, s * 0.9, -s, 0); c.closePath(); c.stroke();
+      c.beginPath(); c.arc(0, 0, s * 0.3, 0, 6.2832); c.fill(); break;
+    case 'moon':
+      c.arc(0, 0, s * 0.82, 0, 6.2832); c.fill();
+      c.shadowBlur = 0; c.fillStyle = `hsl(${h},58%,15%)`;
+      c.beginPath(); c.arc(s * 0.38, -s * 0.22, s * 0.7, 0, 6.2832); c.fill(); break;
+    case 'crown':
+      c.moveTo(-s, s * 0.55); c.lineTo(-s, -s * 0.35); c.lineTo(-s * 0.5, s * 0.05); c.lineTo(0, -s * 0.7);
+      c.lineTo(s * 0.5, s * 0.05); c.lineTo(s, -s * 0.35); c.lineTo(s, s * 0.55); c.closePath(); c.fill();
+      c.fillStyle = '#fff';
+      for (const px of [-s, 0, s]) { c.beginPath(); c.arc(px, px ? -s * 0.42 : -s * 0.78, s * 0.13, 0, 6.2832); c.fill(); }
+      break;
+    case 'void':
+      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; c.moveTo(Math.cos(a) * s * 0.78, Math.sin(a) * s * 0.78); c.lineTo(Math.cos(a) * s, Math.sin(a) * s); }
+      c.stroke();
+      c.beginPath(); c.arc(0, 0, s * 0.6, 0, 6.2832); c.fillStyle = '#03040a'; c.fill(); c.stroke(); break;
+    case 'spiral':
+      for (let i = 0; i <= 60; i++) { const t = i / 60 * Math.PI * 4, q = s * (0.06 + 0.94 * i / 60); c.lineTo(Math.cos(t) * q, Math.sin(t) * q); }
+      c.stroke(); break;
+    case 'echo':
+      c.globalAlpha = 0.3; c.arc(-s * 0.55, 0, s * 0.38, 0, 6.2832); c.stroke();
+      c.globalAlpha = 0.6; c.beginPath(); c.arc(-s * 0.15, 0, s * 0.38, 0, 6.2832); c.stroke();
+      c.globalAlpha = 1; c.beginPath(); c.arc(s * 0.3, 0, s * 0.42, 0, 6.2832); c.fill(); break;
+    default:   // orb
+      c.arc(0, 0, s * 0.78, 0, 6.2832); c.stroke();
+      c.beginPath(); c.fillStyle = '#ffffff'; c.arc(0, 0, s * 0.45, 0, 6.2832); c.fill();
+  }
+  c.restore();
+}
+function lockOn(c, x, y, k) {
+  c.save(); c.fillStyle = 'rgba(255,255,255,0.92)'; c.strokeStyle = 'rgba(255,255,255,0.92)'; c.lineWidth = 2.2 * k;
+  c.beginPath(); c.rect(x - 7 * k, y - 1 * k, 14 * k, 11 * k); c.fill();
+  c.beginPath(); c.arc(x, y - 2 * k, 5 * k, Math.PI, 0); c.stroke(); c.restore();
+}
+function fitText(t, maxW) {
+  if (ctx.measureText(t).width <= maxW) return t;
+  while (t.length > 1 && ctx.measureText(t + '…').width > maxW) t = t.slice(0, -1);
+  return t + '…';
+}
+
 // trail effects (PB holds the points)
 function drawTrailFx(n, styles, w, fx, h) {
   if (fx === 'ghostline') { ctx.setLineDash([5, 8]); drawTrail(n, styles, w * 0.55); ctx.setLineDash([]); return; }
@@ -328,6 +403,24 @@ const TRAILS = [
   { id: 'ghostline', name: 'Ghostline', hue: 265, l: 82, req: { type: 'best', mode: 'blackout', n: 7 }, short: 'Blackout 7' },
   { id: 'comet', name: 'Comet', hue: 48, l: 80, req: { type: 'best', mode: 'classic', n: 20 }, short: 'Classic 20' },
 ];
+// avatars: 8 free + 4 unlockable, drawn in code; 8 free neon colours
+const AVATARS = [
+  { id: 'orb', name: 'Orb', req: null, short: '' },
+  { id: 'ring', name: 'Ring', req: null, short: '' },
+  { id: 'diamond', name: 'Diamond', req: null, short: '' },
+  { id: 'star', name: 'Star', req: null, short: '' },
+  { id: 'wave', name: 'Wave', req: null, short: '' },
+  { id: 'triangle', name: 'Triangle', req: null, short: '' },
+  { id: 'eye', name: 'Eye', req: null, short: '' },
+  { id: 'moon', name: 'Moon', req: null, short: '' },
+  { id: 'crown', name: 'Crown', req: { type: 'best', mode: 'classic', n: 25 }, short: 'Classic 25' },
+  { id: 'void', name: 'Void', req: { type: 'best', mode: 'blackout', n: 20 }, short: 'Blackout 20' },
+  { id: 'spiral', name: 'Spiral', req: { type: 'streak', n: 14 }, short: '14-day streak' },
+  { id: 'echo', name: 'Echo', req: { type: 'total', n: 100 }, short: '100 echoes total' },
+];
+const AV_COLORS = [190, 220, 265, 320, 355, 25, 48, 140];
+const AVATAR = {};
+for (const a of AVATARS) AVATAR[a.id] = a;
 const BALL = {}, TRAIL = {};
 for (const b of BALLS) BALL[b.id] = b;
 for (const t of TRAILS) { TRAIL[t.id] = t; t.st = trailStyles(t.hue, t.l, 0.45); }
@@ -341,6 +434,10 @@ const stats = {
 const unlocked = new Set(lsJSON('echo_unlocked', []));
 const newItems = new Set(lsJSON('echo_new', []));
 unlocked.add('ball_classic'); unlocked.add('trail_classic');
+for (const a of AVATARS) if (!a.req) unlocked.add('avatar_' + a.id);   // free avatars
+let curAvatar = AVATAR[lsGet('echo_avatar')] ? lsGet('echo_avatar') : 'orb';
+let curAvColor = AV_COLORS.includes(+lsGet('echo_avcolor')) ? +lsGet('echo_avcolor') : 190;
+if (!unlocked.has('avatar_' + curAvatar)) curAvatar = 'orb';
 let curBall = lsGet('echo_ball') || 'classic';
 let curTrail = lsGet('echo_trail') || 'classic';
 if (!BALL[curBall] || !unlocked.has('ball_' + curBall)) curBall = 'classic';
@@ -385,11 +482,12 @@ function reqProgress(it) {
 }
 function checkUnlocks(cur, silent) {
   let changed = false;
-  for (const [kind, list] of [['ball', BALLS], ['trail', TRAILS]]) for (const it of list) {
+  for (const [kind, list] of [['ball', BALLS], ['trail', TRAILS], ['avatar', AVATARS]]) for (const it of list) {
     const key = kind + '_' + it.id;
     if (unlocked.has(key) || !reqMet(it.req, cur)) continue;
-    unlocked.add(key); newItems.add(key); changed = true;
-    if (!silent) banners.push((kind === 'ball' ? 'Ball: ' : 'Trail: ') + it.name);
+    unlocked.add(key); changed = true;
+    if (kind !== 'avatar') newItems.add(key);          // NEW badges are for the Locker; avatars live in Profile
+    if (!silent) banners.push((kind === 'ball' ? 'Ball: ' : kind === 'trail' ? 'Trail: ' : 'Avatar: ') + it.name);
   }
   if (changed) saveCosmetics();
 }
@@ -531,6 +629,7 @@ function onSignedIn() {
   signingIn = (async () => {
     SB.ready = true; SB.status = '';
     await Promise.all([loadProfile(), syncProgress(), loadMyDaily()]);
+    reconcileLook();
     SB.boards = { classic: null, blackout: null, daily: null };
     flushPending();
     if (window.__pfRefresh) window.__pfRefresh();
@@ -540,8 +639,29 @@ function onSignedIn() {
 addEventListener('online', () => { if (!SB.ready) initOnline(); else flushPending(); });
 
 async function loadProfile() {
-  const { data } = await SB.client.from('profiles').select('nickname,country,avatar').eq('id', SB.user.id).maybeSingle();
+  const { data } = await SB.client.from('profiles').select('nickname,country,avatar,avatar_color,ball').eq('id', SB.user.id).maybeSingle();
   if (data) SB.profile = data;
+}
+// avatar, colour and equipped ball live on the profile so leaderboards can show them
+function reconcileLook() {
+  const p = SB.profile;
+  if (!p) return;
+  // new device (nothing chosen here yet): take the account's look
+  if (lsGet('echo_avatar') === null && AVATAR[p.avatar] && unlocked.has('avatar_' + p.avatar)) {
+    curAvatar = p.avatar; lsSet('echo_avatar', curAvatar);
+    if (AV_COLORS.includes(p.avatar_color)) { curAvColor = p.avatar_color; lsSet('echo_avcolor', curAvColor); }
+  }
+  if (p.avatar !== curAvatar || p.avatar_color !== curAvColor || p.ball !== curBall) saveLook();
+}
+let lookTimer = null;
+function saveLook() {
+  try { if (!SB.ready || !SB.client || !SB.user) return; } catch (e) { return; }
+  clearTimeout(lookTimer);
+  lookTimer = setTimeout(async () => {
+    const look = { avatar: curAvatar, avatar_color: curAvColor, ball: curBall };
+    const { error } = await SB.client.from('profiles').update(look).eq('id', SB.user.id);
+    if (!error && SB.profile) { Object.assign(SB.profile, look); SB.boards = { classic: null, blackout: null, daily: null }; }
+  }, 700);
 }
 async function loadMyDaily() {
   const { data } = await SB.client.from('daily_scores').select('score').eq('user_id', SB.user.id).eq('day', todayKey()).maybeSingle();
@@ -578,13 +698,16 @@ async function loadBoard(tab) {
   const table = tab === 'daily' ? 'daily_scores' : 'best_scores';
   const scope = q => tab === 'daily' ? q.eq('day', todayKey()) : q.eq('mode', tab);
   try {
-    const { data, error } = await scope(SB.client.from(table).select('user_id, score, profiles(nickname,country)'))
+    const { data, error } = await scope(SB.client.from(table).select('user_id, score, profiles(nickname,country,avatar,avatar_color,ball)'))
       .order('score', { ascending: false }).order(tab === 'daily' ? 'created_at' : 'updated_at').limit(10);
     if (error) throw error;
     const rows = (data || []).map(r => ({
       id: r.user_id, s: num(r.score),
       name: String((r.profiles && r.profiles.nickname) || 'Player').slice(0, 16),
       cc: (r.profiles && r.profiles.country) || '',
+      av: (r.profiles && AVATAR[r.profiles.avatar]) ? r.profiles.avatar : 'orb',
+      ah: (r.profiles && AV_COLORS.includes(r.profiles.avatar_color)) ? r.profiles.avatar_color : 190,
+      ball: (r.profiles && BALL[r.profiles.ball]) ? r.profiles.ball : 'classic',
     }));
     let me = null;
     if (!rows.some(r => r.id === SB.user.id)) {
@@ -625,7 +748,7 @@ function mergeProgress(r) {
     if (String(r.stats.streakLast || '') > stats.streakLast) { stats.streak = num(r.stats.streak); stats.streakLast = String(r.stats.streakLast); }
     saveStats();
   }
-  if (Array.isArray(r.unlocked)) for (const k of r.unlocked) if (/^(ball|trail)_[a-z]+$/.test(k)) unlocked.add(k);
+  if (Array.isArray(r.unlocked)) for (const k of r.unlocked) if (/^(ball|trail|avatar)_[a-z]+$/.test(k)) unlocked.add(k);
   if (fresh) {
     if (BALL[r.ball] && unlocked.has('ball_' + r.ball)) { curBall = r.ball; lsSet('echo_ball', r.ball); }
     if (TRAIL[r.trail] && unlocked.has('trail_' + r.trail)) { curTrail = r.trail; lsSet('echo_trail', r.trail); }
@@ -1266,7 +1389,7 @@ function drawHud() {
 
 function overlay(a) { ctx.fillStyle = `rgba(6,7,13,${a})`; rr(ctx, 0, 0, W, H, 28); ctx.fill(); }
 
-// profile chip on the menu: placeholder avatar (your initial) + nickname + flag
+// profile chip on the menu: avatar + nickname + flag
 function drawProfileChip() {
   const nm = myName(), fl = SB.profile ? flagOf(SB.profile.country) : '';
   ctx.font = `700 15px ${FONT}`;
@@ -1277,13 +1400,8 @@ function drawProfileChip() {
   rr(ctx, x, y, w, h, 20);
   ctx.fillStyle = 'rgba(14,17,34,0.85)'; ctx.fill();
   ctx.strokeStyle = 'rgba(160,220,255,0.28)'; ctx.lineWidth = 1.5; ctx.stroke();
-  ctx.globalCompositeOperation = 'lighter';
-  drawGlow(190, 100, 70, x + 20, y + 20, 22, 0.6);
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.fillStyle = '#fff'; circle(x + 20, y + 20, 13); ctx.fill();
-  ctx.fillStyle = '#0b1020'; ctx.font = `900 14px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText((nm.trim()[0] || '?').toUpperCase(), x + 20, y + 21);
-  ctx.textAlign = 'left'; ctx.font = `700 15px ${FONT}`; ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  drawAvatarOn(ctx, curAvatar, x + 20, y + 20, 15, curAvColor, true);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = `700 15px ${FONT}`; ctx.fillStyle = 'rgba(255,255,255,0.9)';
   ctx.fillText(label, x + 42, y + 21);
   if (isGuest()) {   // small dot: progress not linked to an account yet
     ctx.fillStyle = '#ffd76e'; circle(x + w - 12, y + 12, 4); ctx.fill();
@@ -1348,6 +1466,9 @@ function drawRanks() {
   } else {
     const rowsToDraw = B.rows.slice(0, maxRows).map((r, i) => [i, r]);
     if (B.me) rowsToDraw.push(null, [B.me.rank - 1, { id: SB.user.id, s: B.me.s, name: myName(), cc: (SB.profile && SB.profile.country) || '' }]);
+    for (const it of rowsToDraw) if (it && SB.user && it[1].id === SB.user.id) {   // your own row shows your current look right away
+      it[1] = Object.assign({}, it[1], { av: curAvatar, ah: curAvColor, ball: curBall });
+    }
     let y = listY;
     for (const item of rowsToDraw) {
       if (!item) { ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.font = `800 18px ${FONT}`; ctx.fillText('···', W / 2, y + 14); y += 30; continue; }
@@ -1358,14 +1479,20 @@ function drawRanks() {
       const cy = y + (rowH - 8) / 2;
       ctx.textAlign = 'left'; ctx.font = `800 17px ${FONT}`;
       ctx.fillStyle = i === 0 ? '#ffd76e' : i === 1 ? '#d9e2f2' : i === 2 ? '#e8a873' : 'rgba(255,255,255,0.5)';
-      ctx.fillText('#' + (i + 1), 58, cy);
+      ctx.fillText('#' + (i + 1), 54, cy);
+      drawAvatarOn(ctx, r.av || 'orb', 112, cy, 15, r.ah || 190, false);
       const fl = flagOf(r.cc);
-      ctx.font = `20px ${FONT}`; ctx.fillStyle = '#fff';
-      if (fl) ctx.fillText(fl, 112, cy + 1);
+      ctx.textAlign = 'left'; ctx.font = `19px ${FONT}`; ctx.fillStyle = '#fff';
+      if (fl) ctx.fillText(fl, 136, cy + 1);
+      const nameX = fl ? 166 : 138;
       ctx.font = `600 17px ${FONT}`; ctx.fillStyle = me ? '#fff' : 'rgba(255,255,255,0.85)';
-      ctx.fillText(r.name + (me ? '  (you)' : ''), fl ? 146 : 112, cy);
+      ctx.fillText(fitText(r.name + (me ? '  (you)' : ''), (W - 128) - nameX), nameX, cy);
+      const sk = BALL[r.ball] ? r.ball : 'classic';      // their equipped ball skin
+      ctx.globalCompositeOperation = 'lighter';
+      drawBall(sk, BALL[sk].hue, true, W - 106, cy, 30, i);
+      ctx.globalCompositeOperation = 'source-over';
       ctx.textAlign = 'right'; ctx.font = `800 19px ${FONT}`; ctx.fillStyle = `hsla(${hue},100%,82%,1)`;
-      ctx.fillText(String(r.s), W - 62, cy);
+      ctx.fillText(String(r.s), W - 60, cy);
       y += rowH;
     }
   }
@@ -1566,7 +1693,10 @@ function resetProgress() {
   bests.classic = 0; bests.blackout = 0;
   stats.total = 0; stats.streak = 0; stats.streakLast = ''; stats.streakMax = 0;
   unlocked.clear(); unlocked.add('ball_classic'); unlocked.add('trail_classic'); newItems.clear();
+  for (const a of AVATARS) if (!a.req) unlocked.add('avatar_' + a.id);
+  if (!unlocked.has('avatar_' + curAvatar)) { curAvatar = 'orb'; try { localStorage.removeItem('echo_avatar'); } catch (e) {} }
   curBall = 'classic'; curTrail = 'classic';
+  saveLook();
   pushProgress();   // also clear the cloud copy, so it doesn't come back on the next sync
   showToast('Progress erased');
 }
@@ -1741,7 +1871,7 @@ function onButton(id) {
     const it = (kind === 'ball' ? BALL : TRAIL)[iid];
     if (!it) return;
     if (unlocked.has(id)) {
-      if (kind === 'ball') { curBall = iid; lsSet('echo_ball', iid); }
+      if (kind === 'ball') { curBall = iid; lsSet('echo_ball', iid); saveLook(); }
       else { curTrail = iid; lsSet('echo_trail', iid); }
       lockerInfo = it.name + ' equipped';
     } else lockerInfo = 'Locked  ·  ' + reqProgress(it);
@@ -1858,7 +1988,7 @@ function pfRefresh() {
   if (!pfOpen) return;
   const online = SB.ready && SB.user;
   const nm = myName();
-  $('pfAvatar').textContent = (nm.trim()[0] || '?').toUpperCase();   // placeholder until avatars are designed
+  paintAvatarCanvas($('pfAvatar'), curAvatar, curAvColor, true);
   if (document.activeElement !== $('pfName')) $('pfName').value = SB.profile ? SB.profile.nickname : '';
   $('pfCountry').value = (SB.profile && SB.profile.country) || '';
   for (const id of ['pfName', 'pfNameSave', 'pfCountry', 'pfGoogle', 'pfEmail', 'pfEmailGo', 'pfSignOut']) $(id).disabled = !online;
@@ -1880,10 +2010,62 @@ function pfRefresh() {
   $('pfSwitch').textContent = pfSignInMode ? 'New here? Save this guest progress instead' : 'Already have an account? Sign in instead';
 }
 window.__pfRefresh = pfRefresh;
+function paintAvatarCanvas(cv2, id, h, glow, locked) {
+  const c = cv2.getContext('2d'), w = cv2.width;
+  c.clearRect(0, 0, w, w);
+  c.globalAlpha = locked ? 0.28 : 1;
+  drawAvatarOn(c, id, w / 2, w / 2, w * 0.4, h, glow);
+  c.globalAlpha = 1;
+  if (locked) lockOn(c, w / 2, w / 2, w / 56);
+}
+function buildAvatarPicker() {
+  const grid = $('pfAvGrid');
+  grid.innerHTML = '';
+  for (const a of AVATARS) {
+    const own = unlocked.has('avatar_' + a.id);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(a.id === curAvatar));
+    b.setAttribute('aria-label', a.name + (own ? '' : ' (locked: ' + a.short + ')'));
+    if (a.id === curAvatar) b.className = 'sel';
+    const c2 = document.createElement('canvas'); c2.width = 96; c2.height = 96;
+    b.appendChild(c2);
+    paintAvatarCanvas(c2, a.id, curAvColor, false, !own);
+    b.onclick = () => pickAvatar(a.id);
+    grid.appendChild(b);
+  }
+  const row = $('pfColors');
+  row.innerHTML = '';
+  for (const h of AV_COLORS) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(h === curAvColor));
+    b.setAttribute('aria-label', 'Colour ' + h);
+    b.style.background = `hsl(${h},100%,62%)`;
+    if (h === curAvColor) b.className = 'sel';
+    b.onclick = () => pickColor(h);
+    row.appendChild(b);
+  }
+}
+function pickAvatar(id) {
+  const a = AVATAR[id];
+  if (!unlocked.has('avatar_' + id)) { pfMsg('pfAvMsg', a.name + ' is locked  ·  ' + reqProgress(a), 'err'); return; }
+  curAvatar = id; lsSet('echo_avatar', id); saveLook();
+  buildAvatarPicker(); pfRefresh();
+  pfMsg('pfAvMsg', a.name + ' selected', 'ok');
+}
+function pickColor(h) {
+  curAvColor = h; lsSet('echo_avcolor', h); saveLook();
+  buildAvatarPicker(); pfRefresh();
+  pfMsg('pfAvMsg', '');
+}
 function openProfile() {
   pfOpen = true; pfSignInMode = false; joy = null;
   for (const k in keys) delete keys[k];
-  pfMsg('pfNameMsg', ''); pfMsg('pfAcctMsg', ''); pfMsg('pfCountryMsg', '');
+  pfMsg('pfNameMsg', ''); pfMsg('pfAcctMsg', ''); pfMsg('pfCountryMsg', ''); pfMsg('pfAvMsg', '');
+  buildAvatarPicker();
   $('pf').classList.remove('hidden');
   pfRefresh();
 }
