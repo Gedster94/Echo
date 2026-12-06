@@ -598,7 +598,10 @@ function flagOf(cc) {
   if (!/^[A-Z]{2}$/.test(cc || '')) return '';
   return String.fromCodePoint(127397 + cc.charCodeAt(0), 127397 + cc.charCodeAt(1));
 }
-function hereUrl() { return location.origin + location.pathname; }
+// The game's home. When Echo runs elsewhere (inside itch.io's frame), sign-in links point home.
+const HOME_URL = 'https://gedster94.github.io/Echo/';
+const ON_HOME = location.hostname === 'gedster94.github.io';
+function hereUrl() { return ON_HOME ? location.origin + location.pathname : HOME_URL; }
 
 async function initOnline() {
   if (!window.supabase || typeof window.supabase.createClient !== 'function') {
@@ -1870,7 +1873,16 @@ async function share() {
   try {
     await navigator.clipboard.writeText(s);
     showToast('Copied! Paste it to your friends');
-  } catch (e) { showToast("Couldn't copy here"); }
+  } catch (e) {
+    // embedded frames (itch.io) often block the clipboard API; fall back to the old copy trick
+    let ok = false;
+    try {
+      const t = document.createElement('textarea'); t.value = s; t.setAttribute('readonly', '');
+      t.style.cssText = 'position:fixed;left:-9999px;top:0'; document.body.appendChild(t);
+      t.select(); ok = document.execCommand('copy'); t.remove();
+    } catch (e2) {}
+    showToast(ok ? 'Copied! Paste it to your friends' : "Couldn't copy here");
+  }
 }
 function onButton(id) {
   sClick();
@@ -2128,7 +2140,9 @@ async function emailGo() {
       : /rate|seconds/i.test(m) ? 'Please wait a minute before trying again.' : 'Couldn’t send the email. Try again later.', 'err');
     return;
   }
-  pfMsg('pfAcctMsg', 'Check your inbox and tap the link to finish.', 'ok');
+  pfMsg('pfAcctMsg', ON_HOME ? 'Check your inbox and tap the link to finish.'
+    : (pfSignInMode ? 'Check your inbox. The link opens Echo on gedster94.github.io.'
+                    : 'Check your inbox and tap the link, then reopen Echo here.'), 'ok');
 }
 async function signOut() {
   await SB.client.auth.signOut();
@@ -2151,7 +2165,7 @@ $('pfSignOut').onclick = signOut;
 addEventListener('keydown', e => { if (pfOpen && e.key === 'Escape') closeProfile(); }, true);
 
 // offline play: cache the game so it opens without internet next time
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol === 'https:' && ON_HOME) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 /* ================= LOOP ================= */
 pickH(); resize(); buildDaily();
