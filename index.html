@@ -383,8 +383,13 @@ const settings = {
   showStick: lsGet('echo_showstick') !== '0',
   left: lsGet('echo_left') === '1',
   cb: lsGet('echo_cb') === '1',
+  vib: lsGet('echo_vib') !== '0',          // vibration: on by default
 };
 JR = STICK_R[settings.stick];
+// Vibration (Android browsers; iPhone Safari has no web vibration, so the setting is hidden there)
+const CAN_VIB = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+function buzz(p) { if (!CAN_VIB || !settings.vib) return; try { navigator.vibrate(p); } catch (e) {} }
+const VIB = { orb: 15, death: 120, best: [40, 60, 40], unlock: [25, 40, 25, 40, 25], pulse: 20, ready: 8 };
 // colour-blind-safe echo colours (Okabe-Ito family); echoes also get numbers in this mode
 const CB_HUES = [32, 200, 160, 55, 322, 12, 228];
 function echoHue(i) { return settings.cb ? CB_HUES[i % CB_HUES.length] : Math.round((285 + i * 137.5) % 360); }
@@ -487,7 +492,7 @@ function checkUnlocks(cur, silent) {
     if (unlocked.has(key) || !reqMet(it.req, cur)) continue;
     unlocked.add(key); changed = true;
     if (kind !== 'avatar') newItems.add(key);          // NEW badges are for the Locker; avatars live in Profile
-    if (!silent) banners.push((kind === 'ball' ? 'Ball: ' : kind === 'trail' ? 'Trail: ' : 'Avatar: ') + it.name);
+    if (!silent) { buzz(VIB.unlock); banners.push((kind === 'ball' ? 'Ball: ' : kind === 'trail' ? 'Trail: ' : 'Avatar: ') + it.name); }
   }
   if (changed) saveCosmetics();
 }
@@ -730,7 +735,7 @@ function progressSnapshot() {
     v: 1, bests: { classic: bests.classic, blackout: bests.blackout },
     stats: { total: stats.total, streak: stats.streak, streakLast: stats.streakLast, streakMax: stats.streakMax },
     unlocked: [...unlocked], ball: curBall, trail: curTrail,
-    settings: { stick: settings.stick, showStick: settings.showStick, left: settings.left, cb: settings.cb, muted },
+    settings: { stick: settings.stick, showStick: settings.showStick, left: settings.left, cb: settings.cb, vib: settings.vib, muted },
     daily: d === null ? {} : { [today]: d },
     tut: { main: lsGet('echo_tut_done') !== null, bo: lsGet('echo_tut_bo') !== null },
   };
@@ -756,6 +761,7 @@ function mergeProgress(r) {
     if (STICK_R[s.stick]) { settings.stick = s.stick; JR = STICK_R[s.stick]; lsSet('echo_stick', s.stick); }
     if (typeof s.showStick === 'boolean') { settings.showStick = s.showStick; lsSet('echo_showstick', s.showStick ? '1' : '0'); }
     if (typeof s.left === 'boolean') { settings.left = s.left; lsSet('echo_left', s.left ? '1' : '0'); }
+    if (typeof s.vib === 'boolean') { settings.vib = s.vib; lsSet('echo_vib', s.vib ? '1' : '0'); }
     if (typeof s.cb === 'boolean') { settings.cb = s.cb; lsSet('echo_cb', s.cb ? '1' : '0'); buildMenuOrbs(); }
     if (typeof s.muted === 'boolean') { muted = s.muted; lsSet('echo_muted', muted ? '1' : '0'); }
   }
@@ -886,7 +892,7 @@ function spawnCoin() {
 
 function pulse(auto) {
   if (mode !== 'blackout' || state !== 'play' || paused) return;
-  if (!auto) { if (cd > 0) { tone(180, 0.08, 'square', 0.03); return; } cd = PULSE_CD; }
+  if (!auto) { if (cd > 0) { tone(180, 0.08, 'square', 0.03); return; } cd = PULSE_CD; buzz(VIB.pulse); }
   pulseT = 0; pulseX = player.x; pulseY = player.y;
   sPulse();
 }
@@ -933,7 +939,7 @@ function playTick() {
   const tutRound = tut && tut.kind === 'main' && round === 0;   // no orb timer while learning
 
   if (mode === 'blackout') {
-    if (cd > 0) cd--;
+    if (cd > 0) { cd--; if (cd === 0) buzz(VIB.ready); }
     if (pulseT >= 0) {
       pulseT++;
       if (pulseT === HOLD_T + FADE_T) {        // reveal ends: leave afterimages where echoes were
@@ -966,6 +972,7 @@ function collect() {
   texts.push({ s: '+1', x: coin.x, y: coin.y - 26, life: 0 });
   shake = Math.max(shake, 4);
   sCollect(round);
+  buzz(VIB.orb);
   if (tut && tut.kind === 'main') { startRound(); tut.step = 3; tut.freeze = true; tut.t = 0; joy = null; return; }
   if (round === 1) setHint("That's your echo. Don't touch it.", 240);
   else if (round === 3 && mode !== 'blackout') setHint('Every run comes back. Keep moving.', 200);
@@ -981,6 +988,7 @@ function die(i) {
   ripples.push({ x: player.x, y: player.y, life: 0, max: 44, h: 190 });
   shake = 16;
   sDeath();
+  buzz(VIB.death);
   hintT = 0; joy = null;
   const ms = runTicks * 1000 / 60, token = runToken;
   let sent = null;
@@ -992,7 +1000,7 @@ function die(i) {
       bumpStreak();
     }
   } else {
-    if (round > bests[mode]) { bests[mode] = round; newBest = round > 0; lsSet('echo_best_' + mode, round); }
+    if (round > bests[mode]) { bests[mode] = round; newBest = round > 0; lsSet('echo_best_' + mode, round); if (newBest) setTimeout(() => buzz(VIB.best), 350); }
     if (round > 0) sent = submitRun(mode, round, ms);
   }
   rankLine = sent ? 'Sending score…' : '';
@@ -1669,7 +1677,12 @@ function drawSettings() {
   r = settingRow(y, 'LEFT-HANDED', 'Buttons and hints move for a left thumb');
   toggle('set_left', r - 84, y + 16, settings.left, 160); y += 74;
   r = settingRow(y, 'COLORBLIND ECHOES', 'Safer colors + a number on each echo');
-  toggle('set_cb', r - 84, y + 16, settings.cb, 32); y += 84;
+  toggle('set_cb', r - 84, y + 16, settings.cb, 32); y += 74;
+  if (CAN_VIB) {
+    r = settingRow(y, 'VIBRATION', 'Buzz on orbs, crashes and unlocks');
+    toggle('set_vib', r - 84, y + 16, settings.vib, 190); y += 74;
+  }
+  y += 10;
   btn('set_tut', W / 2 - 240, y, 232, 52, 'REPLAY TUTORIAL', { size: 13 });
   btn('set_reset', W / 2 + 8, y, 232, 52, 'RESET PROGRESS', { size: 13, hue: 0, active: true });
   btn('back', W / 2 - 110, Math.min(H - 76, yo + 660), 220, 54, 'BACK', { size: 16 });
@@ -1883,6 +1896,7 @@ function onButton(id) {
   if (id === 'set_sound') { toggleMute(); return; }
   if (id.startsWith('set_stick_')) { settings.stick = id.slice(10); JR = STICK_R[settings.stick]; lsSet('echo_stick', settings.stick); return; }
   if (id === 'set_show') { settings.showStick = !settings.showStick; lsSet('echo_showstick', settings.showStick ? '1' : '0'); return; }
+  if (id === 'set_vib') { settings.vib = !settings.vib; lsSet('echo_vib', settings.vib ? '1' : '0'); if (settings.vib) buzz(30); return; }
   if (id === 'set_left') { settings.left = !settings.left; lsSet('echo_left', settings.left ? '1' : '0'); return; }
   if (id === 'set_cb') {
     settings.cb = !settings.cb; lsSet('echo_cb', settings.cb ? '1' : '0'); buildMenuOrbs();
