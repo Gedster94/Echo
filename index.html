@@ -53,6 +53,9 @@
   .pf .colors button.sel{border-color:#fff;box-shadow:0 0 12px rgba(255,255,255,.45)}
   .pf .legal{margin-top:16px;text-align:center;font-size:12.5px;color:rgba(255,255,255,.45)}
   .pf .legal a{color:rgba(160,225,255,.75)}
+  #legalBar{position:fixed;left:0;right:0;bottom:6px;text-align:center;font:500 11.5px system-ui,sans-serif;color:rgba(255,255,255,.4);z-index:5;pointer-events:none}
+  #legalBar.hidden{display:none}
+  #legalBar a{color:rgba(160,225,255,.7);pointer-events:auto}
 </style>
 </head>
 <body>
@@ -92,6 +95,7 @@
     <div class="legal"><a href="privacy.html" target="_blank" rel="noopener">Privacy</a> · <a href="terms.html" target="_blank" rel="noopener">Terms</a></div>
   </div>
 </div>
+<div id="legalBar" class="hidden">Nickname &amp; scores are saved for leaderboards · <a href="privacy.html" target="_blank" rel="noopener">Privacy</a> · <a href="terms.html" target="_blank" rel="noopener">Terms</a></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (() => {
@@ -601,6 +605,10 @@ function flagOf(cc) {
 // The game's home. When Echo runs elsewhere (inside itch.io's frame), sign-in links point home.
 const HOME_URL = 'https://gedster94.github.io/Echo/';
 const ON_HOME = location.hostname === 'gedster94.github.io';
+// Portal build (CrazyGames): set by a one-line script in that build's index.html.
+// Guest-only (no sign-in), no links to other versions, small privacy notice on the menu.
+const IS_CG = window.ECHO_BUILD === 'crazygames';
+if (IS_CG) document.documentElement.classList.add('cg');
 function hereUrl() { return ON_HOME ? location.origin + location.pathname : HOME_URL; }
 
 async function initOnline() {
@@ -2022,8 +2030,9 @@ function pfRefresh() {
   else if (isGuest()) $('pfStatus').textContent = 'Guest · progress saved on this device';
   else $('pfStatus').textContent = 'Signed in · progress saved to your account';
   const guest = isGuest();
-  $('pfGuest').classList.toggle('hidden', online && !guest);
-  $('pfLinked').classList.toggle('hidden', !online || guest);
+  $('pfGuest').classList.toggle('hidden', IS_CG || (online && !guest));
+  $('pfLinked').classList.toggle('hidden', IS_CG || !online || guest);
+  if (IS_CG && online) $('pfStatus').textContent = 'Progress saved on this device';
   if (online && !guest) {
     const u = SB.user, prov = (u.app_metadata && u.app_metadata.provider) || 'email';
     $('pfAcct').textContent = (prov === 'google' ? 'Google · ' : 'Email · ') + (u.email || '');
@@ -2181,7 +2190,9 @@ function adaptQuality(raw) {
     ftSum = 0; ftN = 0;
   }
 }
+let legalShown = null;
 function frame(now) {
+  if (IS_CG) { const sh = state === 'menu'; if (sh !== legalShown) { legalShown = sh; $('legalBar').classList.toggle('hidden', !sh); } }
   const raw = (now - last) / 1000; last = now;
   acc += Math.min(raw, 0.1);
   let steps = 0;
